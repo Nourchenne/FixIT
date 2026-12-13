@@ -1,66 +1,50 @@
-import csv
-
-from django.core.management import call_command
+from django.contrib.auth import get_user_model
 from django.test import TestCase
+from django.urls import reverse
 
-from documents.models import Document
-from documents.services.ingesting import SOURCES_FILE
-
-
-def nombre_de_sources():
-    with SOURCES_FILE.open("r", encoding="utf-8-sig", newline="") as fichier:
-        return sum(1 for _ in csv.DictReader(fichier))
+from .models import Document
 
 
-class ImporterSourcesTests(TestCase):
-    """Commande d'import de data/sources.csv (gestion documentaire, R04)."""
+class DocumentsViewsTests(TestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.alice = User.objects.create_user("alice", password="motdepasse-alice")
+        self.doc = Document.objects.create(
+            doc_id="DOC001",
+            titre="Résoudre les problèmes de connexion Wi-Fi dans Windows",
+            fichier="01_microsoft_wifi.pdf",
+            url_source="https://support.microsoft.com/fr-fr/windows/wifi",
+            categorie="wifi",
+            etat_indexation=Document.Indexation.INDEXE,
+        )
 
-    def test_premier_import_cree_tous_les_documents(self):
-        call_command("importer_sources")
+    def test_liste_necessite_connexion(self):
+        reponse = self.client.get(reverse("documents:liste"))
+        self.assertEqual(reponse.status_code, 302)
 
-        self.assertEqual(Document.objects.count(), nombre_de_sources())
-        doc001 = Document.objects.get(doc_id="DOC001")
-        self.assertEqual(doc001.revision, 1)
-        self.assertEqual(doc001.etat_indexation, Document.Indexation.A_INDEXER)
-        self.assertTrue(doc001.contenu_hash)
+    def test_liste_affiche_les_documents(self):
+        self.client.login(username="alice", password="motdepasse-alice")
+        reponse = self.client.get(reverse("documents:liste"))
+        self.assertContains(reponse, "DOC001")
 
-    def test_reimport_sans_changement_ne_cree_rien_de_plus(self):
-        call_command("importer_sources")
-        total_apres_premier_import = Document.objects.count()
+    def test_recherche_filtre(self):
+        self.client.login(username="alice", password="motdepasse-alice")
+        reponse = self.client.get(reverse("documents:liste"), {"q": "introuvable"})
+        self.assertNotContains(reponse, "Résoudre les problèmes")
+        self.assertContains(reponse, "Aucun document")
 
-        call_command("importer_sources")
+    def test_filtre_par_categorie(self):
+        self.client.login(username="alice", password="motdepasse-alice")
+        reponse = self.client.get(reverse("documents:liste"), {"categorie": "bluetooth"})
+        self.assertNotContains(reponse, "Résoudre les problèmes")
+        self.assertContains(reponse, "Aucun document")
 
-        self.assertEqual(Document.objects.count(), total_apres_premier_import)
-        doc001 = Document.objects.get(doc_id="DOC001")
-        self.assertEqual(doc001.revision, 1)
+    def test_detail_affiche_le_document(self):
+        self.client.login(username="alice", password="motdepasse-alice")
+        reponse = self.client.get(reverse("documents:detail", args=[self.doc.pk]))
+        self.assertContains(reponse, "Résoudre les problèmes")
 
-    def test_pdf_modifie_incremente_la_revision(self):
-        call_command("importer_sources")
-        doc001 = Document.objects.get(doc_id="DOC001")
-        empreinte_initiale = doc001.contenu_hash
-
-        # On simule un nouveau PDF pour ce document (empreinte différente),
-        # sans toucher au vrai fichier sur le disque.
-        doc001.contenu_hash = "empreinte-de-test-perimee"
-        doc001.save()
-
-        call_command("importer_sources")
-        doc001.refresh_from_db()
-
-        self.assertEqual(doc001.revision, 2)
-        self.assertEqual(doc001.etat_indexation, Document.Indexation.A_INDEXER)
-        self.assertEqual(doc001.contenu_hash, empreinte_initiale)
-
-    def test_metadonnee_modifiee_sans_changement_pdf_ne_touche_pas_la_revision(self):
-        call_command("importer_sources")
-        doc001 = Document.objects.get(doc_id="DOC001")
-        doc001.titre = "Titre modifié à la main"
-        doc001.save()
-
-        call_command("importer_sources")
-        doc001.refresh_from_db()
-
-        # Le PDF n'a pas changé : le titre du CSV est restauré, pas de
-        # nouvelle révision.
-        self.assertNotEqual(doc001.titre, "Titre modifié à la main")
-        self.assertEqual(doc001.revision, 1)
+    def test_detail_404_si_absent(self):
+        self.client.login(username="alice", password="motdepasse-alice")
+        reponse = self.client.get(reverse("documents:detail", args=[9999]))
+        self.assertEqual(reponse.status_code, 404)

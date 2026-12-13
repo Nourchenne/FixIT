@@ -389,7 +389,10 @@ a { color: var(--teal-600); }
 .badge-ouvert   { background: #fdeee4; color: #b4470f; }
 .badge-en_cours { background: #e2f1f4; color: var(--teal-600); }
 .badge-resolu   { background: #e3f4ea; color: #0a6b3b; }
-.badge-ferme    { background: #eceff1; color: #4b5a60; }
+.badge-ferme    { background: #eceff1; color: #4b5a60; } 
+.badge-a_indexer { background: #fdeee4; color: #b4470f; }
+.badge-indexe    { background: #e3f4ea; color: #0a6b3b; }
+.badge-retire    { background: #eceff1; color: #4b5a60; }
 .badge-hero { margin-right: 0.6rem; }
 
 .empty-state { color: var(--muted); margin: 0.5rem 0 0; }

@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}FixIT — {{ document.doc_id }}{% endblock %}
+{% block nav_documents %}active{% endblock %}
+
+{% block content %}
+<section class="hero hero-compact">
+  <div class="container">
+    <h1>{{ document.doc_id }} — {{ document.titre }}</h1>
+    <p>
+      <span class="badge badge-{{ document.etat_indexation }} badge-hero">{{ document.get_etat_indexation_display }}</span>
+      {{ document.categorie|default:"Catégorie non renseignée" }} · révision {{ document.revision }}
+    </p>
+  </div>
+</section>
+
+<section class="section app-section">
+  <div class="container">
+    <div class="row g-4">
+      <div class="col-lg-8">
+        <div class="panel">
+          <h2 class="panel-title">Détails</h2>
+          <dl class="infos">
+            <dt>Fichier</dt><dd>{{ document.fichier }}</dd>
+            <dt>Source</dt><dd>{{ document.source|default:"—" }}</dd>
+            <dt>Type de document</dt><dd>{{ document.type_doc|default:"—" }}</dd>
+            <dt>Système</dt><dd>{{ document.systeme|default:"—" }}</dd>
+            <dt>Marque / modèle</dt><dd>{{ document.marque|default:"—" }} {{ document.modele }}</dd>
+            <dt>Version connue</dt><dd>{{ document.version_connue|default:"—" }}</dd>
+            <dt>Cas couverts</dt><dd>{{ document.cas_couverts|default:"—" }}</dd>
+            <dt>Date de collecte</dt><dd>{{ document.date_collecte|date:"d/m/Y"|default:"—" }}</dd>
+          </dl>
+        </div>
+      </div>
+
+      <aside class="col-lg-4">
+        <div class="panel">
+          <h2 class="panel-title">Informations</h2>
+          <dl class="infos">
+            <dt>Empreinte du contenu</dt><dd class="pre">{{ document.contenu_hash|default:"—"|truncatechars:16 }}</dd>
+            <dt>Ajouté le</dt><dd>{{ document.cree_le|date:"d/m/Y H:i" }}</dd>
+            <dt>Dernière mise à jour</dt><dd>{{ document.maj_le|date:"d/m/Y H:i" }}</dd>
+          </dl>
+        </div>
+        {% if document.url_source %}
+          <div class="panel">
+            <h2 class="panel-title">Source officielle</h2>
+            <p><a href="{{ document.url_source }}" target="_blank" rel="noopener">Consulter la page d'origine &rarr;</a></p>
+          </div>
+        {% endif %}
+        <a class="back-link" href="{% url 'documents:liste' %}">&larr; Retour à la liste</a>
+      </aside>
+    </div>
+  </div>
+</section>
+{% endblock %}

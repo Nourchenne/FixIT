@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}FixIT — Documents{% endblock %}
+{% block nav_documents %}active{% endblock %}
+
+{% block content %}
+<section class="hero hero-compact">
+  <div class="container">
+    <h1>Documents</h1>
+    <p>Les guides techniques qui alimentent les réponses de l'assistant, avec leur état d'indexation.</p>
+  </div>
+</section>
+
+<section class="section app-section">
+  <div class="container">
+    <div class="panel">
+      <form method="get" class="filter-form">
+        <div class="form-field">
+          <label for="q">Rechercher (identifiant, titre ou cas couvert)</label>
+          <input type="text" id="q" name="q" value="{{ recherche }}" placeholder="Exemple : DOC001 ou Wi-Fi">
+        </div>
+        <div class="form-field">
+          <label for="categorie">Catégorie</label>
+          <select id="categorie" name="categorie">
+            <option value="">Toutes les catégories</option>
+            {% for valeur in categories %}
+              <option value="{{ valeur }}"{% if valeur == categorie %} selected{% endif %}>{{ valeur }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-field">
+          <label for="etat">État d'indexation</label>
+          <select id="etat" name="etat">
+            <option value="">Tous les états</option>
+            {% for valeur, libelle in etats %}
+              <option value="{{ valeur }}"{% if valeur == etat %} selected{% endif %}>{{ libelle }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <button type="submit" class="btn-orange">Filtrer</button>
+      </form>
+
+      {% if documents %}
+        <div class="table-wrap">
+          <table class="table-fixit">
+            <thead>
+              <tr>
+                <th>Identifiant</th>
+                <th>Titre</th>
+                <th>Catégorie</th>
+                <th>Cas couverts</th>
+                <th>État</th>
+                <th>Révision</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for document in documents %}
+                <tr>
+                  <td><a href="{% url 'documents:detail' document.pk %}">{{ document.doc_id }}</a></td>
+                  <td><a href="{% url 'documents:detail' document.pk %}">{{ document.titre }}</a></td>
+                  <td>{{ document.categorie|default:"—" }}</td>
+                  <td>{{ document.cas_couverts|default:"—" }}</td>
+                  <td><span class="badge badge-{{ document.etat_indexation }}">{{ document.get_etat_indexation_display }}</span></td>
+                  <td>{{ document.revision }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="empty-state">
+          Aucun document{% if categorie or etat or recherche %} ne correspond à ces critères{% endif %}.
+        </p>
+      {% endif %}
+    </div>
+  </div>
+</section>
+{% endblock %}
