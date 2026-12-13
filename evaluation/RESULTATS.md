@@ -162,49 +162,60 @@ question « les bons passages sont-ils trouvés ? ».
 
 ### Résultats
 
-Sur les 15 premières questions répondables de `questions_final.jsonl`
-(pipeline complet : recherche dense, filtre par marque, génération réelle) :
+Sur les 40 questions répondables de `questions_final.jsonl` (pipeline
+complet : recherche dense, filtre par marque, génération réelle) :
 
 | Mesure | Score moyen | Questions exploitables |
 |---|---|---|
-| faithfulness | 0,557 | 14 / 15 (un appel au juge a expiré, compte gratuit Groq) |
-| answer_relevancy | 0,891 | 15 / 15 |
+| faithfulness | 0,562 | 33 / 40 (quota quotidien Groq atteint en cours de jugement, voir limites) |
+| answer_relevancy | 0,864 | 32 / 40 (idem) |
 
-Détail par question : `evaluation/results/generation_20261126_220439.csv`.
+Détail par question : `evaluation/results/generation_20261213_175328.csv`.
+Mesure précédente sur 15 questions, conservée pour référence :
+`evaluation/results/generation_20261126_220439.csv` (faithfulness 0,557,
+answer_relevancy 0,891) — l'échantillon élargi confirme ces résultats plutôt
+qu'il ne les contredit.
 
 ### Lecture
 
-`answer_relevancy` est solide : les réponses adressent bien la question
-posée, dans les deux langues.
+`answer_relevancy` reste solide sur l'échantillon élargi (0,864) : les
+réponses adressent bien la question posée, dans les deux langues.
 
-`faithfulness` est plus bas et c'est informatif plutôt qu'alarmant. Deux cas
-distincts, à ne pas confondre :
+`faithfulness` (0,562) est plus bas et c'est informatif plutôt qu'alarmant,
+ce que confirme le rapprochement avec la notation humaine de la grille
+(section suivante) :
 
-- **F002 et F007 sont des échecs de recherche déjà connus** (section
-  « Échecs communs » ci-dessus) : le bon guide n'est jamais retrouvé. F007
-  reçoit donc le repli (« Les guides disponibles ne suffisent pas pour
-  répondre »), ce qui est le comportement attendu — faithfulness vaut 0 sans
-  que le modèle ait inventé quoi que ce soit. F002 a expiré côté juge avant
-  d'avoir un score.
-- **F001 et F003 sont des échecs de génération, pas de recherche** : le bon
-  guide est bien retrouvé (F003 : Recall@5 = 1,0), mais la réponse ajoute des
-  détails précis absents du passage cité — par exemple, pour F003 (« Le
-  processeur de mon PC est constamment à 100 % »), l'étape 1 recommande une
-  analyse Windows Defender que le passage [S1] ne mentionne pas forcément en
-  ces termes. Le modèle complète avec des connaissances générales plutôt que
-  de s'en tenir strictement au guide cité.
+- **F007, F017 et F022 obtiennent faithfulness = 0** : ce sont trois des huit
+  questions que la notation humaine note aussi 0 (section suivante) —
+  l'assistant renvoie un repli ou une clarification alors que le guide
+  attendu existe ; faithfulness vaut 0 sans que le modèle ait inventé quoi
+  que ce soit, c'est le comportement attendu pour une non-réponse.
+- **F008 et F015 ont une faithfulness basse (0,17 et 0,0) malgré une réponse
+  jugée globalement utile par la notation humaine (note 1/2)** : dans les
+  deux cas, une étape de la réponse est attribuée à un passage qui ne la
+  contient pas vraiment (ex. F015 : la réinstallation du pilote est citée
+  comme venant du guide microphone, pas du guide audio attendu). Faithfulness
+  capture cet écart entre ce qui est affirmé et ce qui est réellement dans le
+  passage cité, même quand le conseil reste correct dans l'absolu.
 
 C'est le genre d'écart qu'aucune mesure de retrieval ne peut détecter : les
-bons documents sont là, c'est la rédaction qui déborde du contenu fourni.
+bons documents sont parfois là, c'est l'attribution ou la rédaction qui
+déborde du contenu fourni.
 
 ### Limites de cette mesure
 
-- Échantillon de 15 questions sur 40 répondables (pas les 40 : chaque
-  question coûte plusieurs appels Groq, et le compte gratuit limite les
-  tokens par minute — voir `--n` dans la commande ci-dessous).
-- Un appel a expiré pendant le jugement (TimeoutError, absorbé par le
-  réessai intégré de Ragas pour les 29 autres, mais pas pour celui-là) :
-  faithfulness n'a donc que 14 valeurs sur 15.
+- **Quota quotidien Groq atteint en cours de jugement** : le modèle juge
+  (`openai/gpt-oss-120b`) est plafonné à 200 000 tokens par jour sur le
+  compte gratuit. Après environ 33 questions jugées, les appels suivants ont
+  échoué avec `RateLimitError` de type « tokens per day » — une limite
+  journalière, différente de la limite par minute que le script gère déjà
+  automatiquement par pause et réessai. Les dernières questions du jeu
+  n'ont donc pas pu être jugées ce jour-là ; relancer le lendemain
+  réinitialise le quota, mais buterait probablement de nouveau avant la fin
+  des 40, le volume nécessaire pour juger 40 questions dépassant le quota
+  journalier gratuit en une seule exécution.
+- Quelques appels ont par ailleurs expiré pendant le jugement (`TimeoutError`),
+  absorbés par le réessai intégré de Ragas pour la plupart des cas.
 - Pas de mesure de factualité contre une réponse de référence (voir
   ci-dessus) : seule la fidélité aux passages fournis est vérifiée, pas
   l'exactitude technique absolue de chaque étape.
@@ -267,7 +278,7 @@ ligne par question, notée par deux modèles « juges ».
   modèle). Seul un test qui n'active qu'un changement à la fois permettrait
   d'attribuer la baisse. Le chat varie aussi légèrement d'un lancement à l'autre.
 
-### Notation des 40 réponses répondables (0, 1, 2) : automatique, non vérifiée par un humain
+### Notation des 40 réponses répondables (0, 1, 2)
 
 **Méthode.** Chaque réponse est notée avec le barème du cahier des charges par
 deux modèles « juges » (`python -m evaluation.juge_llm`). Le juge reçoit la
@@ -291,10 +302,13 @@ aussi.
 - Colonnes du CSV : `note_auto_llm`, `raison_auto_llm`, `modele_juge` (juge 1) et
   les mêmes avec le suffixe `_2` (juge 2).
 
-**La colonne `note_0_1_2`, réservée à une notation humaine, est vide : aucune
-relecture humaine n'a encore été consignée dans ce fichier.** Les résultats
-ci-dessous sont des mesures automatiques ; leur validité n'a pas été contrôlée par
-un humain.
+**La colonne `note_0_1_2` a été relue et notée à la main par Nourchene Dridi le
+13 décembre 2026**, à l'aide de la grille de lecture
+`evaluation/results/aide_notation_20261127.md` (question, guides attendus,
+réponse, extraits cités) et de la méthode en 3 questions décrite plus haut.
+Les résultats automatiques ci-dessous restent utiles pour comparer les deux
+mesures du 19 et du 27 novembre entre elles ; la comparaison avec la
+notation humaine est détaillée après les exemples commentés.
 
 **Résultats.**
 
@@ -334,12 +348,35 @@ un humain.
   1 : les étapes sont pertinentes, mais l'une est attribuée à un extrait qui ne la
   contient pas (une citation mal choisie).
 
+**Notation humaine (13 décembre 2026) : comparaison avec les juges automatiques.**
+
+| | Humain | Qwen (juge 1) | gpt-oss-120b (juge 2) |
+|---|---|---|---|
+| Notes 0 / 1 / 2 | 8 / 20 / 12 | 8 / 19 / 13 | 8 / 15 / 17 |
+| Note moyenne | 1,10 | 1,12 | 1,23 |
+| Réponses notées 2 | 30 % | 32,5 % | 42,5 % |
+
+- **Accord exact avec Qwen : 37/40 (92,5 %), kappa pondéré quadratique 0,93.**
+- **Accord exact avec gpt-oss-120b : 33/40 (82,5 %), kappa pondéré 0,84.**
+- **Aucune opposition** (note 0 d'un côté contre 2 de l'autre) sur les 80
+  comparaisons (40 questions × 2 juges) : les écarts restent d'un point au
+  plus.
+- **Les 8 notes 0 de la notation humaine sont exactement les mêmes que celles
+  des deux juges automatiques** : F001, F002, F005, F007, F017, F022, F030,
+  F038. Les échecs les plus nets (repli injustifié, mauvais sujet, procédure
+  hors contexte) sont donc détectés de façon identique par une relecture
+  humaine et par les deux modèles juges.
+- **Le juge 2 (gpt-oss-120b) est le plus généreux des trois** (42,5 % de
+  notes 2, contre 30 % pour l'humain et 32,5 % pour Qwen), cohérent avec le
+  biais déjà relevé plus haut : il appartient à la même famille que le modèle
+  qui répond. C'est la notation humaine, pas celle d'un des deux juges, qui
+  sert de référence pour conclure sur la qualité du projet.
+
 **Limites de cette mesure.**
 
-- Aucune notation humaine : un juge automatique peut se tromper, être trop
-  indulgent ou trop sévère, et un accord entre deux juges n'est pas une preuve
-  de justesse. Une aide à la lecture (réponse, guides attendus, extraits lus) est
-  fournie dans `evaluation/results/aide_notation_20261127.md`.
+- La notation humaine porte sur les réponses du 27 novembre uniquement (les
+  seules dont `note_0_1_2` est renseignée) ; elle n'a pas été refaite pour la
+  mesure du 19 novembre, par manque de temps.
 - Les juges lisent les extraits récupérés de nouveau par la recherche (déterministe),
   et non une copie enregistrée au moment de la génération.
 - Les notes d'un même modèle, et les réponses du chat, peuvent varier légèrement
@@ -360,7 +397,7 @@ python -m evaluation.evaluate_retrieval --questions evaluation/questions_final.j
 python -m evaluation.evaluate_retrieval --questions evaluation/questions_final.jsonl --mode dense --rerank --candidates 10
 python -m evaluation.evaluate_retrieval --questions evaluation/questions_final.jsonl --mode hybride --rerank --candidates 10
 
-python -m evaluation.evaluate_generation --n 15
+python -m evaluation.evaluate_generation --n 40
 
 python -m evaluation.evaluate_grille
 python -m evaluation.juge_llm
@@ -372,6 +409,8 @@ Les scores affichés pour l'hybride sont des scores RRF : ils ne se comparent pa
 aux scores cosinus du dense, seul le classement se compare.
 
 `evaluate_generation.py` demande `GROQ_API_KEY` dans `.env` et consomme du
-quota Groq à chaque question (génération + jugement) ; augmenter `--n`
-jusqu'à 40 donne une mesure plus large mais prend plus longtemps sur le
-compte gratuit.
+quota Groq à chaque question (génération + jugement). Le modèle juge
+(`openai/gpt-oss-120b`) est plafonné à 200 000 tokens par jour sur le compte
+gratuit : `--n 40` en une seule exécution ne juge donc qu'une partie des 40
+questions avant de buter sur ce plafond (voir « Limites de cette mesure »
+dans la section Évaluation de la génération ci-dessus).
